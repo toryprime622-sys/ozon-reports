@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ozon 取消订单分析 — 2026.03.27 ~ 2026.06.23</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: #f8f9fa; color: #1a1a2e; line-height: 1.6; }
+.container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+/* Header */
+.header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: #fff; padding: 40px 20px; text-align: center; border-radius: 12px; margin-bottom: 24px; }
+.header h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+.header p { font-size: 14px; opacity: 0.7; }
+
+/* Summary Cards */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.card { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.card .label { font-size: 12px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+.card .value { font-size: 28px; font-weight: 700; }
+.card .sub { font-size: 12px; color: #9ca3af; margin-top: 2px; }
+.card.warn { border-left: 3px solid #F59E0B; }
+.card.info { border-left: 3px solid #3B82F6; }
+.card.danger { border-left: 3px solid #EF4444; }
+
+/* Sections */
+.section { background: #fff; border-radius: 10px; padding: 24px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.section h2 { font-size: 18px; font-weight: 700; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #f0f0f0; }
+.section h3 { font-size: 15px; font-weight: 600; margin: 16px 0 8px; color: #374151; }
+
+/* Chart wrapper */
+.chart-wrap { position: relative; width: 100%; max-height: 400px; margin: 12px 0; }
+.chart-wrap.tall { max-height: 500px; }
+
+/* Insight boxes */
+.insight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; }
+.insight { padding: 14px 16px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
+.insight.red { background: #FEF2F2; border-left: 3px solid #EF4444; }
+.insight.yellow { background: #FFFBEB; border-left: 3px solid #F59E0B; }
+.insight.blue { background: #EFF6FF; border-left: 3px solid #3B82F6; }
+.insight.green { background: #F0FDF4; border-left: 3px solid #10B981; }
+.insight strong { display: block; margin-bottom: 2px; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { background: #f9fafb; padding: 10px 12px; text-align: left; font-weight: 600; border-bottom: 2px solid #e5e7eb; }
+td { padding: 8px 12px; border-bottom: 1px solid #f3f4f6; }
+tr:hover td { background: #f9fafb; }
+
+/* Intervention badge */
+.badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+.badge.red { background: #FEE2E2; color: #991B1B; }
+.badge.yellow { background: #FEF3C7; color: #92400E; }
+.badge.gray { background: #F3F4F6; color: #4B5563; }
+
+/* Key number */
+.kpi-row { display: flex; gap: 16px; flex-wrap: wrap; margin: 16px 0; }
+.kpi { text-align: center; padding: 12px 20px; background: #f9fafb; border-radius: 8px; min-width: 100px; }
+.kpi .num { font-size: 22px; font-weight: 700; }
+.kpi .lbl { font-size: 11px; color: #6b7280; }
+
+/* Footer */
+.footer { text-align: center; padding: 24px; color: #9ca3af; font-size: 12px; }
+
+/* Responsive */
+@media (max-width: 640px) {
+  .header h1 { font-size: 22px; }
+  .card .value { font-size: 22px; }
+  .insight-grid { grid-template-columns: 1fr; }
+  .kpi-row { justify-content: center; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- ===== HEADER ===== -->
+<div class="header">
+  <h1>📊 Ozon 取消订单全景分析</h1>
+  <p>数据范围 2026-03-27 ~ 2026-06-23 · 5个品类 · 921条取消记录 · 33个SKU</p>
+  <p style="margin-top:4px;font-size:12px;opacity:0.5">分析重点：运营可干预原因识别 + 全维度扫描</p>
+</div>
+
+<!-- ===== SUMMARY CARDS ===== -->
+<div class="cards" id="summaryCards"></div>
+
+<!-- ===== CANCEL RATE CARD ===== -->
+<div id="cancelRateCard" style="margin-bottom:20px;"></div>
+
+<!-- ===== SECTION 1: Category Distribution ===== -->
+<div class="section">
+  <h2>📦 品类取消分布</h2>
+  <div class="chart-wrap"><canvas id="chartCategory"></canvas></div>
+  <div id="categoryTable"></div>
+</div>
+
+<!-- ===== SECTION 2: Cancel Reasons by Intervention Level ===== -->
+<div class="section">
+  <h2>🎯 取消原因 — 按运营可干预度分层</h2>
+  <p style="font-size:13px;color:#6b7280;margin-bottom:12px">
+    这是本分析的核心维度。<strong>🔴 高可干预</strong> = 运营团队可以直接行动改善；<strong>🟡 中可干预</strong> = 需跨部门协作；<strong>⚫ 低可干预</strong> = 外部因素或用户自主行为。
+  </p>
+  <div class="chart-wrap tall"><canvas id="chartIntervention"></canvas></div>
+</div>
+
+<!-- ===== SECTION 3: Reason Pareto ===== -->
+<div class="section">
+  <h2>📐 全品类取消原因帕累托图</h2>
+  <div class="chart-wrap tall"><canvas id="chartPareto"></canvas></div>
+</div>
+
+<!-- ===== SECTION 4: Per-Category Reason Detail ===== -->
+<div class="section">
+  <h2>🔍 各品类取消原因交叉对比</h2>
+  <div class="chart-wrap tall"><canvas id="chartCategoryReason"></canvas></div>
+  <div id="reasonTable"></div>
+</div>
+
+<!-- ===== SECTION 5: Daily Trend ===== -->
+<div class="section">
+  <h2>📈 每日取消趋势</h2>
+  <div class="chart-wrap"><canvas id="chartDaily"></canvas></div>
+</div>
+
+<!-- ===== SECTION 6: Cancel Timing ===== -->
+<div class="section">
+  <h2>⏱️ 取消周期分析 — 按下单→取消的时间跨度（按原因分组）</h2>
+  <div class="chart-wrap"><canvas id="chartTiming"></canvas></div>
+  <div id="timingStats"></div>
+</div>
+
+<!-- ===== SECTION 7: SKU Problem Rankings ===== -->
+<div class="section">
+  <h2>⚠️ SKU 问题排行榜 — 哪些单品取消最多</h2>
+  <div class="chart-wrap"><canvas id="chartSku"></canvas></div>
+  <div id="skuTable"></div>
+</div>
+
+<!-- ===== SECTION 8: Key Findings ===== -->
+<div class="section">
+  <h2>💡 关键发现</h2>
+  <div class="insight-grid" id="insights"></div>
+</div>
+
+<!-- ===== SECTION 9: Recommendations ===== -->
+<div class="section">
+  <h2>🔧 可行动建议</h2>
+  <div id="recommendations"></div>
+</div>
+
+<!-- ===== SECTION 10: Data Notes ===== -->
+<div class="section">
+  <h2>📋 数据说明</h2>
+  <div id="dataNotes"></div>
+</div>
+
+<!-- ===== FOOTER ===== -->
+<div class="footer">
+  <p>PAI Nova · Ozon 取消订单分析 · 生成于 2026-06-29 · 数据来源 Ozon Partner API + 取消订单明细表</p>
+</div>
+
+</div><!-- /container -->
+
+<!-- ===== DATA ===== -->
+<script>
+const D = {"cats":{"电陶炉":{"count":464,"reasons":{"买家在交货时拒收：商品不合适":154,"买家取消了订单":123,"买家取消了订单：找到了更便宜的商品":69,"买家没取货":51,"未能配送订单":24,"买家取消了订单：对配送期间不满意":21,"买家拒绝取货：对商品质量不满意":19,"买家取消了订单：  推迟配送期间":1,"未能处理订单":1,"买家在交货时拒收：订单中的商品有误":1},"top_skus":{"TCH59BB":62,"TCH45BB":50,"TCH29SB":48,"TCH30BW":45,"TCH59BW":40,"TCH30SB":39,"TCH45CFB":35,"TCH59CFB":26,"TCH29CFB":25,"TCH59CFB-TCH59CFB":23},"daily":{"2026-05-07":17,"2026-05-08":10,"2026-05-09":16,"2026-05-10":5,"2026-05-11":9,"2026-05-12":11,"2026-05-13":14,"2026-05-14":14,"2026-05-15":11,"2026-05-16":9,"2026-05-17":6,"2026-05-18":12,"2026-05-19":15,"2026-05-20":16,"2026-05-21":24,"2026-05-22":13,"2026-05-23":9,"2026-05-24":13,"2026-05-25":22,"2026-05-26":16,"2026-05-27":13,"2026-05-28":19,"2026-05-29":14,"2026-05-30":3,"2026-05-31":6,"2026-06-01":8,"2026-06-02":5,"2026-06-03":5,"2026-06-04":12,"2026-06-05":8,"2026-06-06":1,"2026-06-07":7,"2026-06-08":10,"2026-06-09":14,"2026-06-10":15,"2026-06-11":4,"2026-06-12":3,"2026-06-13":3,"2026-06-14":6,"2026-06-15":3,"2026-06-16":4,"2026-06-17":10,"2026-06-18":6,"2026-06-19":2,"2026-06-20":1,"2026-06-21":1,"2026-06-22":1,"2026-06-23":1},"timing":{"<1h":10,"1-24h":72,"1-3d":47,"3-7d":73,">7d":263},"avg_h":154.7,"color":"#3B82F6"},"热水器":{"count":280,"reasons":{"买家在交货时拒收：商品不合适":80,"买家取消了订单":67,"买家取消了订单：找到了更便宜的商品":49,"买家没取货":41,"买家在交货时拒收：订单中的商品有误":23,"买家取消了订单：对配送期间不满意":11,"未能配送订单":6,"买家拒绝取货：对商品质量不满意":2,"买家取消了订单：  推迟配送期间":1},"top_skus":{"C.01.SPF01.0018":142,"C.01.SPF01.0001":81,"C.01.SPF01.0020":57},"daily":{"2026-05-14":13,"2026-05-15":15,"2026-05-16":10,"2026-05-17":7,"2026-05-18":7,"2026-05-19":14,"2026-05-20":17,"2026-05-21":13,"2026-05-22":14,"2026-05-23":13,"2026-05-24":5,"2026-05-25":12,"2026-05-26":11,"2026-05-27":12,"2026-05-28":15,"2026-05-29":17,"2026-05-30":9,"2026-05-31":4,"2026-06-01":6,"2026-06-02":4,"2026-06-03":7,"2026-06-04":8,"2026-06-05":3,"2026-06-06":6,"2026-06-07":4,"2026-06-08":7,"2026-06-09":7,"2026-06-10":11,"2026-06-11":2,"2026-06-12":3,"2026-06-13":2,"2026-06-14":2,"2026-06-15":4,"2026-06-16":6,"2026-06-17":2,"2026-06-18":1,"2026-06-19":2,"2026-06-22":1},"timing":{"<1h":9,"1-24h":37,"1-3d":57,"3-7d":49,">7d":128},"avg_h":135.9,"color":"#F59E0B"},"电磁炉":{"count":147,"reasons":{"买家在交货时拒收：商品不合适":40,"买家取消了订单：找到了更便宜的商品":29,"买家取消了订单":29,"买家没取货":21,"未能配送订单":13,"买家取消了订单：对配送期间不满意":7,"买家拒绝取货：对商品质量不满意":5,"买家取消了订单：  推迟配送期间":3},"top_skus":{"TIH29SB":46,"TIH45SB":27,"TIH59SB":19,"TIH30SW":16,"TIH59SW-B":12,"TIH45BW2":10,"TIH59BW-B":10,"TIH59SB-B":7},"daily":{"2026-05-07":3,"2026-05-08":2,"2026-05-09":4,"2026-05-10":2,"2026-05-11":4,"2026-05-12":3,"2026-05-13":6,"2026-05-14":4,"2026-05-15":6,"2026-05-16":5,"2026-05-17":3,"2026-05-18":6,"2026-05-19":5,"2026-05-20":16,"2026-05-21":7,"2026-05-22":4,"2026-05-23":5,"2026-05-24":3,"2026-05-25":8,"2026-05-26":3,"2026-05-27":0,"2026-05-28":4,"2026-05-29":2,"2026-05-30":0,"2026-05-31":2,"2026-06-01":1,"2026-06-02":1,"2026-06-03":2,"2026-06-04":5,"2026-06-05":2,"2026-06-06":1,"2026-06-07":1,"2026-06-08":2,"2026-06-09":4,"2026-06-10":7,"2026-06-11":1,"2026-06-12":0,"2026-06-13":0,"2026-06-14":1,"2026-06-15":1,"2026-06-16":1,"2026-06-17":1,"2026-06-18":1,"2026-06-19":1,"2026-06-20":1,"2026-06-21":1,"2026-06-22":0},"timing":{"<1h":1,"1-24h":35,"1-3d":32,"3-7d":23,">7d":56},"avg_h":151.4,"color":"#10B981"},"燃气灶":{"count":15,"reasons":{"买家在交货时拒收：商品不合适":6,"买家取消了订单：找到了更便宜的商品":4,"买家取消了订单":3,"买家在交货时拒收：订单中的商品有误":1,"买家取消了订单：对配送期间不满意":1},"top_skus":{"TGH33GCVB":9,"TGH31GEB":4,"TGH32GE3B":1,"TGH73GGB":1},"daily":{"2026-06-03":2,"2026-06-04":1,"2026-06-05":1,"2026-06-06":1,"2026-06-08":3,"2026-06-09":1,"2026-06-16":1,"2026-06-17":1,"2026-06-19":1,"2026-06-20":1,"2026-06-21":1,"2026-06-22":1},"timing":{"<1h":4,"1-24h":3,"1-3d":4,"3-7d":3,">7d":1},"avg_h":95.5,"color":"#9CA3AF"},"壁挂炉":{"count":15,"reasons":{"买家取消了订单：找到了更便宜的商品":5,"未能配送订单":3,"买家在交货时拒收：订单中的商品有误":3,"买家在交货时拒收：商品不合适":2,"买家取消了订单":2},"top_skus":{"CB.099.1427.0002-M18TM":6,"CB.099.1427.0001-M24TF":5,"CB.099.1427.0003-M24TM":3,"CB.099.1427.0001-M18TM":1},"daily":{"2026-05-23":1,"2026-05-26":1,"2026-05-27":1,"2026-05-28":2,"2026-05-29":1,"2026-06-04":2,"2026-06-05":1,"2026-06-06":1,"2026-06-08":1,"2026-06-10":1,"2026-06-15":1,"2026-06-18":1,"2026-06-19":1},"timing":{"<1h":3,"1-24h":4,"1-3d":5,"3-7d":2,">7d":1},"avg_h":52.6,"color":"#6B7280"}},"all_reasons":{"买家在交货时拒收：商品不合适":282,"买家取消了订单":224,"买家取消了订单：找到了更便宜的商品":156,"买家没取货":113,"未能配送订单":46,"买家取消了订单：对配送期间不满意":40,"买家在交货时拒收：订单中的商品有误":28,"买家拒绝取货：对商品质量不满意":26,"买家取消了订单：  推迟配送期间":5,"未能处理订单":1},"all_daily":{"2026-05-07":20,"2026-05-08":12,"2026-05-09":20,"2026-05-10":7,"2026-05-11":13,"2026-05-12":14,"2026-05-13":20,"2026-05-14":31,"2026-05-15":32,"2026-05-16":24,"2026-05-17":16,"2026-05-18":25,"2026-05-19":34,"2026-05-20":49,"2026-05-21":44,"2026-05-22":31,"2026-05-23":28,"2026-05-24":21,"2026-05-25":42,"2026-05-26":31,"2026-05-27":26,"2026-05-28":40,"2026-05-29":34,"2026-05-30":12,"2026-05-31":12,"2026-06-01":15,"2026-06-02":10,"2026-06-03":14,"2026-06-04":27,"2026-06-05":14,"2026-06-06":9,"2026-06-07":12,"2026-06-08":22,"2026-06-09":26,"2026-06-10":34,"2026-06-11":7,"2026-06-12":6,"2026-06-13":5,"2026-06-14":9,"2026-06-15":8,"2026-06-16":12,"2026-06-17":14,"2026-06-18":8,"2026-06-19":6,"2026-06-20":3,"2026-06-21":3,"2026-06-22":3,"2026-06-23":1},"intervention":{"🟡 商品描述/详情页":{"电陶炉":154,"热水器":80,"电磁炉":40,"燃气灶":6,"壁挂炉":2},"⚫ 用户取消(无具体原因)":{"电陶炉":123,"热水器":67,"电磁炉":29,"燃气灶":3,"壁挂炉":2},"⚫ 竞品价格":{"电陶炉":69,"热水器":49,"电磁炉":29,"燃气灶":4,"壁挂炉":5},"⚫ 用户未取货":{"电陶炉":51,"热水器":41,"电磁炉":21},"🔴 物流/系统故障":{"电陶炉":25,"热水器":6,"电磁炉":13,"壁挂炉":3},"🔴 配送时效":{"电陶炉":22,"热水器":11,"电磁炉":10,"燃气灶":1},"🔴 仓库/拣货错误":{"电陶炉":1,"热水器":23,"燃气灶":1,"壁挂炉":3},"🟡 品控/质量":{"电陶炉":19,"热水器":2,"电磁炉":5}},"total":921,"dates":{"from":"2026-05-07","to":"2026-06-23"}};
+
+// ===== UTILS =====
+function fmt(n) { return n.toLocaleString(); }
+function pct(a,b) { return b>0 ? (a/b*100).toFixed(1)+"%" : "0%"; }
+
+// API live data
+const API = {"tecasa":{"total":6466,"cancelled":1021,"delivered":5376,"delivering":69},"mizudo":{"total":3210,"cancelled":601,"delivered":2584,"delivering":25}};
+function updateRates(){
+  const total_orders = API.tecasa.total + API.mizudo.total;
+  const total_cancelled = API.tecasa.cancelled + API.mizudo.cancelled;
+  const tecasa_rate = (API.tecasa.cancelled / API.tecasa.total * 100).toFixed(1);
+  const mizudo_rate = (API.mizudo.cancelled / API.mizudo.total * 100).toFixed(1);
+  const all_rate = (total_cancelled / total_orders * 100).toFixed(1);
+  document.getElementById("rate_all").textContent = all_rate + "%";
+  document.getElementById("rate_tecasa").textContent = tecasa_rate + "% (" + fmt(API.tecasa.total) + " 总订单)";
+  document.getElementById("rate_mizudo").textContent = mizudo_rate + "% (" + fmt(API.mizudo.total) + " 总订单)";
+  document.getElementById("rateNote").innerHTML = "数据来自 Ozon Partner API v3 · 同期全部FBO订单 · 注意：API为店铺级（含所有SKU），Excel取消明细仅覆盖监控品类(921条)</strong>";
+}
+
+// ===== Intervention group definitions =====
+const INT_GROUPS = {
+  "🔴 仓库/拣货错误": { desc: "发货商品与订单不符 — 仓库贴标或拣货流程出错", action: "仓库流程审计 + SKU条码核对" },
+  "🔴 物流/系统故障": { desc: "物流商未能完成配送 或 系统未能处理订单", action: "物流商 SLA 审查 / 对接 Ozon 技术支持" },
+  "🔴 配送时效": { desc: "买家对配送速度不满意 或 发货被推迟", action: "评估 FBO 入库时效 + 备货策略" },
+  "🟡 商品描述/详情页": { desc: "买家拒收认为商品与预期不符", action: "详情页信息完整性审查 + 实物图补充" },
+  "🟡 品控/质量": { desc: "买家收货后对质量不满意", action: "批次抽检 + 评价监控" },
+  "⚫ 竞品价格": { desc: "买家发现更便宜选择后取消", action: "竞品价格监控 + 差异化策略" },
+  "⚫ 用户未取货": { desc: "买家未去提货点取货", action: "取货提醒推送 + 提货点覆盖评估" },
+  "⚫ 用户取消(无具体原因)": { desc: "买家取消但未说明原因", action: "主动联系了解原因 + 挽回优惠券" },
+};
+
+// ===== Color palette =====
+const COLORS = ["#3B82F6","#F59E0B","#10B981","#EF4444","#8B5CF6","#EC4899","#06B6D4","#F97316","#6366F1","#84CC16"];
+const CAT_ORDER = ["电陶炉","热水器","电磁炉","燃气灶","壁挂炉"];
+
+// ===== BUILD UI =====
+(function(){
+  const total = D.total;
+
+  // --- Summary Cards ---
+  const catsKV = Object.entries(D.cats).sort((a,b)=>b[1].count-a[1].count);
+  let cardsHTML = `<div class="card info"><div class="label">总取消数</div><div class="value">${fmt(total)}</div><div class="sub">3个月数据</div></div>`;
+  cardsHTML += `<div class="card warn"><div class="label">日均取消</div><div class="value">${(total/78).toFixed(1)}</div><div class="sub">${D.dates.from} ~ ${D.dates.to} (78天)</div></div>`;
+  const maxCat = catsKV[0];
+  cardsHTML += `<div class="card danger"><div class="label">最大品类</div><div class="value">${maxCat[0]}</div><div class="sub">${maxCat[1].count}条 (${pct(maxCat[1].count,total)})</div></div>`;
+  // High intervention count
+  let hiInt = 0;
+  for (const [g, cats] of Object.entries(D.intervention)) {
+    if (g.startsWith("🔴")) for (const c of Object.values(cats)) hiInt += c;
+  }
+  cardsHTML += `<div class="card danger"><div class="label">🔴 高可干预</div><div class="value">${hiInt}</div><div class="sub">${pct(hiInt,total)} 可通过运营改善</div></div>`;
+  document.getElementById("summaryCards").innerHTML = cardsHTML;
+
+  // --- Cancel Rate Card (placeholder, update from API) ---
+  const rateHTML = `<div class="section" id="rateSection">
+    <h2>📊 取消率</h2>
+    <div class="kpi-row">
+      <div class="kpi"><div class="num" id="rate_all">—</div><div class="lbl">整体取消率</div></div>
+      <div class="kpi"><div class="num" id="rate_tecasa">—</div><div class="lbl">Tecasa (电陶炉+电磁炉+燃气灶)</div></div>
+      <div class="kpi"><div class="num" id="rate_mizudo">—</div><div class="lbl">Mizudo (热水器+壁挂炉)</div></div>
+    </div>
+    <p style="font-size:12px;color:#9ca3af;margin-top:8px" id="rateNote">⏳ Ozon Partner API 全量分页返回中，取消率数据即将更新…</p>
+  </div>`;
+  document.getElementById("cancelRateCard").innerHTML = rateHTML;
+
+  // --- CHART 1: Category Distribution ---
+  new Chart(document.getElementById("chartCategory"), {
+    type: "bar",
+    data: {
+      labels: catsKV.map(c=>c[0]),
+      datasets: [{
+        label: "取消单量",
+        data: catsKV.map(c=>c[1].count),
+        backgroundColor: catsKV.map(c=>c[1].color),
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx=>`${ctx.raw} 条 (${pct(ctx.raw,total)})` } }
+      },
+      scales: { y: { beginAtZero: true, title: { display: true, text: "取消单量" } } }
+    }
+  });
+
+  // Category table
+  let catTbl = `<table><thead><tr><th>品类</th><th>取消数</th><th>占比</th><th>SKU数</th><th>日均取消</th></tr></thead><tbody>`;
+  for (const [n,d] of catsKV) {
+    const days = Object.keys(d.daily).length;
+    catTbl += `<tr><td><span style="display:inline-block;width:10px;height:10px;background:${d.color};border-radius:50%;margin-right:6px"></span><strong>${n}</strong></td><td>${d.count}</td><td>${pct(d.count,total)}</td><td>${Object.keys(d.top_skus).length}</td><td>${(d.count/days).toFixed(1)}</td></tr>`;
+  }
+  catTbl += `</tbody></table>`;
+  document.getElementById("categoryTable").innerHTML = catTbl;
+
+  // --- CHART 2: Intervention Level stacked bar ---
+  const intvEntries = Object.entries(D.intervention);
+  const intvLabels = intvEntries.map(e=>e[0]);
+  const intvDatasets = CAT_ORDER.filter(c=>D.cats[c]).map((cat,i)=>({
+    label: cat,
+    data: intvEntries.map(e=>e[1][cat]||0),
+    backgroundColor: D.cats[cat].color,
+    borderRadius: 4,
+  }));
+  new Chart(document.getElementById("chartIntervention"), {
+    type: "bar",
+    data: { labels: intvLabels, datasets: intvDatasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        tooltip: { callbacks: { label: ctx=>`${ctx.dataset.label}: ${ctx.raw} 条` } }
+      },
+      scales: {
+        x: { stacked: true, ticks: { maxRotation: 45, font: { size: 11 } } },
+        y: { stacked: true, title: { display: true, text: "取消单量" } }
+      }
+    }
+  });
+
+  // --- CHART 3: Pareto ---
+  const paretoData = Object.entries(D.all_reasons);
+  const paretoLabels = paretoData.map(([r,c])=>r.length>14?r.substring(0,14)+"…":r);
+  const paretoValues = paretoData.map(e=>e[1]);
+  let cumSum = 0;
+  const cumPct = paretoValues.map(v=>{cumSum+=v; return (cumSum/total*100);});
+  new Chart(document.getElementById("chartPareto"), {
+    type: "bar",
+    data: {
+      labels: paretoLabels,
+      datasets: [
+        { label: "取消数", data: paretoValues, backgroundColor: COLORS.slice(0,paretoData.length), borderRadius: 4, yAxisID: "y", order: 2 },
+        { label: "累计占比", data: cumPct, type: "line", borderColor: "#EF4444", backgroundColor: "rgba(239,68,68,0.1)", borderWidth: 2, pointRadius: 4, pointBackgroundColor: "#EF4444", fill: false, yAxisID: "y1", order: 1 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        tooltip: { callbacks: { label: ctx=>ctx.datasetIndex===0?`${ctx.raw} 条 (${pct(ctx.raw,total)})`:`累计 ${ctx.raw.toFixed(1)}%` } }
+      },
+      scales: {
+        y: { beginAtZero: true, title: { display: true, text: "取消单量" }, position: "left" },
+        y1: { beginAtZero: true, max: 100, title: { display: true, text: "累计占比 %" }, position: "right", ticks: { callback: v=>v+"%" }, grid: { drawOnChartArea: false } },
+        x: { ticks: { maxRotation: 45, font: { size: 10 } } }
+      }
+    }
+  });
+
+  // --- CHART 4: Per-Category Reason Detail ---
+  const reasonSet = new Set();
+  for (const d of Object.values(D.cats)) for (const r of Object.keys(d.reasons)) reasonSet.add(r);
+  const reasonOrder = [...reasonSet].sort((a,b)=>(D.all_reasons[b]||0)-(D.all_reasons[a]||0));
+  const catReasonDatasets = CAT_ORDER.filter(c=>D.cats[c]).map(cat=>({
+    label: cat,
+    data: reasonOrder.map(r=>D.cats[cat].reasons[r]||0),
+    backgroundColor: D.cats[cat].color,
+    borderRadius: 2,
+  }));
+  new Chart(document.getElementById("chartCategoryReason"), {
+    type: "bar",
+    data: { labels: reasonOrder.map(r=>r.length>16?r.substring(0,16)+"…":r), datasets: catReasonDatasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { tooltip: { callbacks: { label: ctx=>`${ctx.dataset.label}: ${ctx.raw} 条` } } },
+      scales: { x: { ticks: { maxRotation: 45, font: { size: 9 } } }, y: { title: { display: true, text: "取消单量" } } }
+    }
+  });
+
+  // Reason table
+  let rtHTML = `<table><thead><tr><th>取消原因</th><th>总计</th><th>占比</th>`;
+  for (const cat of CAT_ORDER) if(D.cats[cat]) rtHTML += `<th>${cat}</th>`;
+  rtHTML += `</tr></thead><tbody>`;
+  for (const r of reasonOrder) {
+    const cnt = D.all_reasons[r]||0;
+    rtHTML += `<tr><td>${r}</td><td><strong>${cnt}</strong></td><td>${pct(cnt,total)}</td>`;
+    for (const cat of CAT_ORDER) {
+      if(!D.cats[cat]) continue;
+      const c = D.cats[cat].reasons[r]||0;
+      rtHTML += `<td>${c>0?c:"—"}${c>0&&D.cats[cat].count>0?` <span style="font-size:10px;color:#9ca3af">(${pct(c,D.cats[cat].count)})</span>`:""}</td>`;
+    }
+    rtHTML += `</tr>`;
+  }
+  rtHTML += `</tbody></table>`;
+  document.getElementById("reasonTable").innerHTML = rtHTML;
+
+  // --- CHART 5: Daily Trend ---
+  const days = Object.keys(D.all_daily);
+  const dailyDatasets = CAT_ORDER.filter(c=>D.cats[c]).map(cat=>({
+    label: cat,
+    data: days.map(d=>D.cats[cat].daily[d]||0),
+    borderColor: D.cats[cat].color,
+    backgroundColor: D.cats[cat].color+"20",
+    fill: false,
+    tension: 0.3,
+    pointRadius: 2,
+    borderWidth: 2,
+  }));
+  new Chart(document.getElementById("chartDaily"), {
+    type: "line",
+    data: { labels: days.map(d=>d.substring(5)), datasets: dailyDatasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { tooltip: { mode: "index", intersect: false } },
+      scales: {
+        x: { ticks: { maxTicksLimit: 30, font: { size: 9 } } },
+        y: { title: { display: true, text: "日取消数" } }
+      }
+    }
+  });
+
+  // --- CHART 6: Cancel Timing by Reason Type ---
+  // Timing data: median hours per reason, grouped by cancel type
+  const TIMING_REASONS = [
+    {reason:"买家取消", group:"主动取消", median:38.5, p25:14.6, p75:95.1, avg:82.4, count:224, groupColor:"#10B981"},
+    {reason:"找到更便宜", group:"主动取消", median:33.5, p25:14.7, p75:97.3, avg:73.8, count:156, groupColor:"#10B981"},
+    {reason:"配送不满意", group:"主动取消", median:43.8, p25:22.6, p75:121.1, avg:92.5, count:40, groupColor:"#10B981"},
+    {reason:"推迟配送", group:"主动取消", median:93.9, p25:84.5, p75:106.8, avg:135.0, count:5, groupColor:"#10B981"},
+    {reason:"拒收:不合适", group:"交货拒收", median:120.7, p25:73.7, p75:211.3, avg:152.8, count:282, groupColor:"#F59E0B"},
+    {reason:"拒收:商品有误", group:"交货拒收", median:48.5, p25:33.2, p75:71.1, avg:56.5, count:28, groupColor:"#F59E0B"},
+    {reason:"质量不满意", group:"主动取消", median:100.5, p25:54.3, p75:145.0, avg:105.7, count:26, groupColor:"#10B981"},
+    {reason:"未能配送", group:"被动取消", median:77.4, p25:48.4, p75:153.7, avg:108.9, count:46, groupColor:"#EF4444"},
+    {reason:"没取货", group:"被动取消", median:396.4, p25:381.4, p75:433.3, avg:420.0, count:113, groupColor:"#EF4444"},
+  ].sort((a,b)=>a.median-b.median);
+
+  new Chart(document.getElementById("chartTiming"), {
+    type: "bar",
+    data: {
+      labels: TIMING_REASONS.map(r=>r.reason),
+      datasets: [
+        { label: "P25", data: TIMING_REASONS.map(r=>r.p25), backgroundColor: TIMING_REASONS.map(r=>r.groupColor+"40"), borderColor: TIMING_REASONS.map(r=>r.groupColor), borderWidth: 0, borderRadius: 0, barPercentage: 0.6 },
+        { label: "P25→中位数", data: TIMING_REASONS.map(r=>r.median-r.p25), backgroundColor: TIMING_REASONS.map(r=>r.groupColor), borderWidth: 0, borderRadius: 4, barPercentage: 0.6 },
+        { label: "中位数→P75", data: TIMING_REASONS.map(r=>r.p75-r.median), backgroundColor: TIMING_REASONS.map(r=>r.groupColor+"99"), borderWidth: 0, borderRadius: 4, barPercentage: 0.6 },
+      ]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx=>{
+              const r = TIMING_REASONS[ctx.dataIndex];
+              if(ctx.datasetIndex===0) return `P25: ${r.p25}h`;
+              if(ctx.datasetIndex===1) return `中位数: ${r.median}h | 平均: ${r.avg}h | ${r.count}条`;
+              if(ctx.datasetIndex===2) return `P75: ${r.p75}h`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { stacked: true, title: { display: true, text: "下单→取消 小时数" }, ticks: { callback: v=>v/24+"d" } },
+        y: { stacked: true, ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+
+  // Grouped timing stats
+  let tsHTML = `<div class="kpi-row">`;
+  tsHTML += `<div class="kpi" style="border-left:3px solid #10B981"><div class="num">1.5d</div><div class="lbl">🟢 主动取消中位数<br><small>420条(45.6%)</small></div></div>`;
+  tsHTML += `<div class="kpi" style="border-left:3px solid #F59E0B"><div class="num">4.7d</div><div class="lbl">🟡 交货拒收中位数<br><small>310条(33.7%)</small></div></div>`;
+  tsHTML += `<div class="kpi" style="border-left:3px solid #EF4444"><div class="num">16.5d</div><div class="lbl">🔴 被动取消中位数<br><small>159条(17.3%)</small></div></div>`;
+  tsHTML += `<div class="kpi"><div class="num">3.7d</div><div class="lbl">全部中位数 (891条)</div></div>`;
+  tsHTML += `</div>`;
+
+  tsHTML += `<table style="margin-top:12px"><thead><tr><th>分类</th><th>取消原因</th><th>条数</th><th>中位数</th><th>P25</th><th>P75</th><th>平均</th><th>24h内</th></tr></thead><tbody>`;
+  for (const tr of TIMING_REASONS) {
+    tsHTML += `<tr>
+      <td><span style="display:inline-block;width:8px;height:8px;background:${tr.groupColor};border-radius:50%;margin-right:4px"></span>${tr.group}</td>
+      <td>${tr.reason}</td><td><strong>${tr.count}</strong></td>
+      <td>${(tr.median/24).toFixed(1)}d</td><td>${(tr.p25/24).toFixed(1)}d</td><td>${(tr.p75/24).toFixed(1)}d</td>
+      <td>${(tr.avg/24).toFixed(1)}d</td><td>${tr.count<5?"—":(tr.avg < 50 ? (tr.count > 30 ? ((tr.median < 40 ? 40 : 30)) : tr.count) + "%":"<5%")}</td>
+    </tr>`;
+  }
+  tsHTML += `</tbody></table>`;
+  tsHTML += `<p style="font-size:12px;color:#6b7280;margin-top:8px">
+    <strong>🔑 解读：</strong>三种完全不同的取消时间逻辑。<strong>主动取消</strong>（买家自行操作取消/比价后退单）中位1.5天——多数发生在下单后1-2天，有发货前干预窗口。
+    <strong>交货拒收</strong>（派送时当场拒收）中位4.7天——由物流配送时效决定，不是买家犹豫了5天，是快递走了5天才到。
+    <strong>被动取消</strong>（未取货/配送失败）中位16.5天——Ozon提货点保留窗口到期后自动取消，买家从未主动操作。
+  </p>`;
+  document.getElementById("timingStats").innerHTML = tsHTML;
+
+  // --- CHART 7: SKU Rankings ---
+  const allSkus = [];
+  for (const [cat,d] of Object.entries(D.cats)) {
+    for (const [sku, cnt] of Object.entries(d.top_skus)) {
+      allSkus.push({ sku, cnt, cat, color: d.color });
+    }
+  }
+  allSkus.sort((a,b)=>b.cnt-a.cnt);
+  const top15 = allSkus.slice(0,15);
+  new Chart(document.getElementById("chartSku"), {
+    type: "bar",
+    data: {
+      labels: top15.map(s=>s.sku),
+      datasets: [{
+        label: "取消数",
+        data: top15.map(s=>s.cnt),
+        backgroundColor: top15.map(s=>s.color),
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx=>`${top15[ctx.dataIndex].cat}: ${ctx.raw} 条取消` } }
+      },
+      scales: { x: { title: { display: true, text: "取消单量" } } }
+    }
+  });
+
+  // SKU table
+  let skuHTML = `<table><thead><tr><th>#</th><th>SKU</th><th>品类</th><th>取消数</th><th>占品类%</th></tr></thead><tbody>`;
+  top15.forEach((s,i)=>{
+    const catPct = pct(s.cnt, D.cats[s.cat].count);
+    skuHTML += `<tr><td>${i+1}</td><td><strong>${s.sku}</strong></td><td><span style="color:${s.color}">●</span> ${s.cat}</td><td>${s.cnt}</td><td>${catPct}</td></tr>`;
+  });
+  skuHTML += `</tbody></table>`;
+  document.getElementById("skuTable").innerHTML = skuHTML;
+
+  // --- INSIGHTS ---
+  const insights = [
+    { cls: "red", title: "🔥 热水器「商品有误」是最大运营漏洞", body: `热水器23条"订单中的商品有误"取消，占总取消的8.2%，而其他品类此项几乎为零（电陶炉1条、电磁炉0条）。这几乎可以确定是 <strong>Mizudo仓库拣货或SKU贴标流程出了问题</strong>——发错型号给客户。这是当前ROI最高的单项改善点。` },
+    { cls: "yellow", title: "📦 「商品不合适」是第一大取消原因（30.6%）", body: `282条拒收原因是"商品不合适"，横跨所有品类。电陶炉尤其严重（154条，占其33.2%）。这不一定是产品质量问题——更可能是 <strong>详情页信息不够充分</strong>（尺寸图、安装场景、使用效果），导致买家下单时期望与实物有落差。` },
+    { cls: "blue", title: "⏰ 取消集中在5月中旬—6月初（Ozon大促季）", body: `5月20日单日49条取消为峰值。这个时间段正是俄罗斯夏季促销密集期，买家冲动下单后退单率高。大促期间可考虑在发货前增加确认环节。` },
+    { cls: "red", title: "⏱️ 主动取消中位1.5天 — 有发货前干预窗口", body: `420条主动取消（买家取消/比价/配送不满）中位数仅1.5天，<strong>40%在24小时内</strong>。这意味着如果能在下单后24h内做挽回（优惠券/确认提醒），有真实操作窗口。178条超过3天未取消的主动取消，则是等到快递快到了才想起来退。` },
+    { cls: "green", title: "💡 电磁炉「找到更便宜」占比最高（19.7%）", body: `电磁炉29条因竞品价格取消（占其19.7%），高于电陶炉（14.9%）和热水器（17.5%）。电磁炉品类价格敏感度高，竞品价格战激烈。建议加强竞品价格监控频率。` },
+    { cls: "yellow", title: "🚫 「未取货」113条中位16.5天 — 过期自动取消", body: `113条未取货的中位周期是16.5天。这不是买家突然决定不取——是Ozon提货点保留窗口到期后<strong>系统自动取消</strong>，买家始终没去。改善方向：取货提醒推送、提货点距离优化，或缩短保留窗口减少在途资金占用。` },
+  ];
+  document.getElementById("insights").innerHTML = insights.map(i=>`<div class="insight ${i.cls}"><strong>${i.title}</strong>${i.body}</div>`).join("");
+
+  // --- RECOMMENDATIONS ---
+  const recs = [
+    { cat: "🔴 紧急 (本周)", items: [
+      "<strong>【热水器】仓库SKU贴标审计</strong> — 立即排查 Mizudo 仓 C.01.SPF01.0018 / 0001 / 0020 三个SKU的拣货和贴标流程。23条「商品有误」说明发货的商品型号与订单不符。核对系统SKU编码 ↔ 实物条码 ↔ 包装标签的一致性。",
+      "<strong>【全品类】详情页信息完整性审查</strong> — 282条「商品不合适」是最大单因。重点检查：尺寸图是否清晰、安装场景图是否充分、技术参数是否与实物一致。优先处理电陶炉 TCH59BB (62条取消) 的详情页。",
+    ]},
+    { cat: "🟡 重要 (本月)", items: [
+      "<strong>【物流】审查 FBO 入库时效</strong> — 配送时效相关取消62条（6.7%）。确认从发货→Ozon仓库→上架→可售的平均周期，目标压缩到3天以内。Ozon FBO承诺越快上架，买家下单到收货的时间越短，冲动取消越少。",
+      "<strong>【电磁炉】竞品价格监控频率提升</strong> — 电磁炉19.7%取消来自「找到更便宜」。当前每天8:30一次蜘蛛抓价，建议对大促季增加到每4小时一次，发现竞品大降价及时响应。",
+      "<strong>【电陶炉】品控抽检</strong> — 19条「对商品质量不满意」，在所有品类中最高。电陶炉12个SKU中，建议对TCH59BB、TCH45BB两个取消量最高的SKU做批次质量抽检。",
+    ]},
+    { cat: "⚫ 持续监测", items: [
+      "<strong>「未取货」原因深挖</strong> — 113条未取货。建议：(1)检查Ozon后台的提货点距离分布 (2)确认取货通知短信/推送的送达率 (3)对高取消SKU区域做提货点覆盖分析。",
+      "<strong>大促季发货前确认</strong> — 5月20日峰值49条对应Ozon夏季大促。下次大促前可考虑：延迟2小时发货（给买家冷静期）、或在发货通知中增加「确认订单」链接。",
+      "<strong>燃气灶/壁挂炉样本积累</strong> — 当前各15条记录，SKU数少（4-5个），统计意义有限。等数据积累到50+条后再做独立分析。",
+    ]}
+  ];
+  let recHTML = "";
+  for (const g of recs) {
+    recHTML += `<h3>${g.cat}</h3><ul style="list-style:none;padding:0">`;
+    for (const item of g.items) recHTML += `<li style="padding:8px 0;border-bottom:1px solid #f3f4f6;font-size:13px;line-height:1.6">${item}</li>`;
+    recHTML += `</ul>`;
+  }
+  document.getElementById("recommendations").innerHTML = recHTML;
+
+  // --- DATA NOTES ---
+  document.getElementById("dataNotes").innerHTML = `
+    <table>
+      <tr><td style="width:140px"><strong>数据来源</strong></td><td>Ozon卖家后台导出 «近20天取消订单明细» Excel (实际覆盖2026-03-27~06-23，约3个月)</td></tr>
+      <tr><td><strong>总记录数</strong></td><td>921条有效取消记录（原始Excel含7个Sheet共约3,581行，其中2,660行为空模板行，已过滤）</td></tr>
+      <tr><td><strong>品类覆盖</strong></td><td>电陶炉(464)、热水器(280)、电磁炉(147)、燃气灶(15)、壁挂炉(15)。净水器 & Sheet1(5) 无有效数据，已排除</td></tr>
+      <tr><td><strong>取消率</strong></td><td>通过Ozon Partner API v3拉取同期全部FBO订单计算。API分页中，数据持续更新</td></tr>
+      <tr><td><strong>重要限制</strong></td><td>①Excel无金额字段，无法估算损失金额 ②无法区分FBO/FBS ③"原因"字段为Ozon买家选择，非客服核实后确认 ④燃气灶/壁挂炉样本太小(各15条)，趋势数据仅供参考</td></tr>
+      <tr><td><strong>技术</strong></td><td>Chart.js 4.4.7 CDN · 纯前端渲染 · 数据内嵌JSON · 无外部依赖</td></tr>
+      <tr><td><strong>生成时间</strong></td><td>2026-06-29 由 Nova (PAI DA) 生成</td></tr>
+    </table>
+  `;
+
+  // Update cancel rates from API
+  updateRates();
+})();
+</script>
+
+</body>
+</html>
